@@ -1,0 +1,49 @@
+name: CI 测试
+
+# 触发：代码/脚本/工作流变更时跑测试（不含 bot 的 data/ 数据提交，避免无意义触发）
+on:
+  pull_request:
+    paths:
+      - 'scripts/**'
+      - 'test_logic.py'
+      - 'requirements.txt'
+      - '.github/workflows/**'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'test_logic.py'
+      - 'requirements.txt'
+      - '.github/workflows/**'
+
+permissions:
+  contents: read   # 测试只需要读取，安全最小权限
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: |
+          pip install --no-cache-dir requests pyyaml
+
+      - name: 运行核心逻辑测试
+        run: python test_logic.py
+
+      - name: 校验 workflow YAML 语法
+        run: |
+          python - <<'PY'
+          import yaml, glob
+          for f in glob.glob('.github/workflows/*.yml'):
+              with open(f) as fh:
+                  yaml.safe_load(fh)  # 语法错误会抛异常
+              print(f"YAML OK: {f}")
+          PY
