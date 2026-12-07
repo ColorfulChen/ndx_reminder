@@ -12,7 +12,7 @@ on:
   schedule:
     # cron 标准 5 字段：分 时 日 月 周（UTC 时区）。
     # '7,27,47 * * * *' = 每小时的第 7、27、47 分钟各触发一次。
-    - cron: '7,27,47 * * * *'
+    - cron: '21 * * * *'
   workflow_dispatch:   # 支持手动触发测试
 
 permissions:
