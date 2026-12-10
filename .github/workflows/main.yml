@@ -4,7 +4,7 @@ name: 纳指每日定投提醒
 on:
   schedule:
     # cron 标准 5 字段：分 时 日 月 周（UTC 时区）。
-    - cron: "05 10 * * 1-5"
+    # - cron: "05 10 * * 1-5" This has problem not triggered as expected time. Temperoray disabled.
   # push 到 main 时也触发（作为兜底：即使 schedule 没跑，你推送任何代码改动也会补跑一次）。
   # 用 paths-ignore 排除 data/ 目录：workflow 自己 push 数据文件时不会再次触发，避免无限循环。
   push:
