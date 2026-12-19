@@ -221,7 +221,7 @@ def main():
         f"### {action_cn}\n\n"
         f"- **信号**：{ '🔴 不投' if action=='SKIP' else '🟢 投 ¥{daily}' }\n"
         f"- 最新价（{last_date}）：**{last_close:.2f}**\n"
-        f"- 近{win_len}日价格分位：**{pct:.1f}%**\n"
+        f"- 今日 NDX（{last_date}）近{win_len}日价格分位：**{pct:.1f}%**\n"
         f"  - 分位 > {HIGH_THRESHOLD:.0f}% → 高估暂停\n"
         f"  - 分位 ≤ {HIGH_THRESHOLD:.0f}% → 正常买入\n"
         f"- 区间参考：近{win_len}日最高 {hi:.0f}（{hi_date}），最低 {lo:.0f}（{lo_date}）\n\n"
