@@ -62,3 +62,41 @@ jobs:
           else
             echo "无数据变更，跳过提交"
           fi
+
+      - name: 运行失败时发送通知
+        if: ${{ failure() }}
+        env:
+          SCT_SENDKEY: ${{ secrets.SCT_SENDKEY }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GITHUB_WORKFLOW: ${{ github.workflow }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.parse
+          import urllib.request
+
+          sendkey = os.environ.get("SCT_SENDKEY", "")
+          if not sendkey:
+              raise RuntimeError("未配置 SCT_SENDKEY，无法发送运行失败通知")
+
+          description = (
+              f"工作流：{os.environ['GITHUB_WORKFLOW']}\n\n"
+              f"运行次数：{os.environ['GITHUB_RUN_ATTEMPT']}\n\n"
+              f"程序运行失败，请查看日志：{os.environ['GITHUB_RUN_URL']}"
+          )
+          data = urllib.parse.urlencode({
+              "title": "纳指定投程序运行失败",
+              "desp": description,
+          }).encode()
+          request = urllib.request.Request(
+              f"https://sctapi.ftqq.com/{sendkey}.send",
+              data=data,
+          )
+          with urllib.request.urlopen(request, timeout=15) as response:
+              result = json.load(response)
+          if result.get("code") != 0:
+              raise RuntimeError("Server酱未能接收程序运行失败通知")
+          print("运行失败通知已发送")
+          PY
