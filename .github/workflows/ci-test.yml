@@ -7,6 +7,7 @@ on:
       - 'scripts/**'
       - 'test_logic.py'
       - 'test_failure_notification.py'
+      - 'test_ci_notification.py'
       - 'requirements.txt'
       - '.github/workflows/**'
   push:
@@ -15,6 +16,7 @@ on:
       - 'scripts/**'
       - 'test_logic.py'
       - 'test_failure_notification.py'
+      - 'test_ci_notification.py'
       - 'requirements.txt'
       - '.github/workflows/**'
 
@@ -43,6 +45,9 @@ jobs:
       - name: 测试失败通知
         run: python -m unittest test_failure_notification.py
 
+      - name: 测试 CI 推送内容
+        run: python -m unittest test_ci_notification.py
+
       - name: 校验 workflow YAML 语法
         run: |
           python - <<'PY'
@@ -52,6 +57,13 @@ jobs:
                   yaml.safe_load(fh)  # 语法错误会抛异常
               print(f"YAML OK: {f}")
           PY
+
+      - name: 发送 CI 成功测试推送
+        if: ${{ success() }}
+        env:
+          SCT_SENDKEY: ${{ secrets.SCT_SENDKEY }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python -m scripts.notify_ci
 
       - name: CI 失败时发送通知
         if: ${{ failure() }}
