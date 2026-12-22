@@ -22,7 +22,7 @@ import datetime as dt
 
 sys.path.insert(0, "scripts")
 import dingtou_check as dc
-from dingtou_check import percentile_rank, decide, compute_decision, incremental_update, LOOKBACK, HIGH_THRESHOLD, DAILY_AMOUNT
+from dingtou_check import percentile_rank, decide, compute_decision, incremental_update, should_notify, LOOKBACK, HIGH_THRESHOLD, ALERT_LEAD, ALERT_THRESHOLD, DAILY_AMOUNT
 
 
 FAILURES = 0
@@ -89,9 +89,22 @@ def test_consistency(closes):
     check("两者分位一致", abs(full_pct - win_pct) < 1e-6, f"{full_pct:.4f} vs {win_pct:.4f}")
 
 
+def test_notification_threshold():
+    print("[D] 预警线通知边界")
+    check("预警线以下不推送", not should_notify(ALERT_THRESHOLD - 0.1))
+    check("到达预警线开始推送", should_notify(ALERT_THRESHOLD))
+    check("80%阈值时仍推送买入信号", should_notify(HIGH_THRESHOLD))
+    check("超过80%阈值仍推送暂停信号", should_notify(HIGH_THRESHOLD + 0.1))
+    check("中间区间维持买入", decide(HIGH_THRESHOLD)[0] == "BUY")
+    check("超过高估阈值暂停买入", decide(HIGH_THRESHOLD + 0.1)[0] == "SKIP")
+    check("预警线由高估阈值减提前量计算",
+          ALERT_THRESHOLD == HIGH_THRESHOLD - ALERT_LEAD,
+          f"{HIGH_THRESHOLD:g}% - {ALERT_LEAD:g} = {ALERT_THRESHOLD:g}%")
+
+
 # ---------- [D] 增量补全（monkeypatch，不联网）----------
 def test_incremental(dates, closes):
-    print("[D] 增量补全：模拟本地落后5天")
+    print("[E] 增量补全：模拟本地落后5天")
     orig_fetch = dc.fetch_since_year
     orig_csv = dc.HISTORY_CSV
     N = len(closes) - 5
@@ -123,6 +136,8 @@ def main():
     test_decision_entry(dates, closes)
     print()
     test_consistency(closes)
+    print()
+    test_notification_threshold()
     print()
     test_incremental(dates, closes)
 
