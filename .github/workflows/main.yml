@@ -2,9 +2,9 @@ name: 纳指每日定投提醒
 
 # 触发方式
 on:
-  # schedule:
-    # cron 标准 5 字段：分 时 日 月 周（UTC 时区）。
-    # - cron: "05 10 * * 1-5" This has problem not triggered as expected time. Temperoray disabled.
+  schedule:
+    # GitHub Actions cron uses UTC; run every day at 18:00 Beijing time.
+    - cron: "0 10 * * *"
   # push 到 main 时也触发（作为兜底：即使 schedule 没跑，你推送任何代码改动也会补跑一次）。
   # 用 paths-ignore 排除 data/ 目录：workflow 自己 push 数据文件时不会再次触发，避免无限循环。
   push:
@@ -26,6 +26,7 @@ jobs:
       cancel-in-progress: false
     env:                      # 策略参数（可在仓库 Settings -> Action 配置，或直接改这里）
       DINGTOU_THRESHOLD: '80'      # 高估阈值(%)：价格分位 > 此值则当日不投
+      DINGTOU_ALERT_LEAD: '15'    # 预警提前量(百分点)：80%阈值对应65%起推送
       DINGTOU_DAILY: '225'         # 每日定投额度(元)
       DINGTOU_LOOKBACK: '250'      # 分位计算窗口（交易日）
       DINGTOU_TICKER: '^NDX'       # 纳斯达克100 ticker
@@ -61,3 +62,12 @@ jobs:
           else
             echo "无数据变更，跳过提交"
           fi
+
+      - name: 运行失败时发送通知
+        if: ${{ failure() }}
+        env:
+          SCT_SENDKEY: ${{ secrets.SCT_SENDKEY }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GITHUB_WORKFLOW: ${{ github.workflow }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: python scripts/notify_failure.py

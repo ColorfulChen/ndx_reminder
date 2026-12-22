@@ -6,8 +6,11 @@
 
 - 取纳指100指数（`^NDX`）最近 **250 个交易日**的收盘价
 - 计算今日收盘价在这个窗口内的 **价格分位**（0~100%）
-- **分位 > 80%** → 高估，今日**不投**
-- **分位 ≤ 80%** → **投满 225 元**
+- **分位 < 65%** → 静默，不推送（每日检查仍照常运行）
+- **65% ≤ 分位 ≤ 80%** → 推送提醒，今日**投满 225 元**
+- **分位 > 80%** → 推送高估提醒，今日**不投**
+- **工作流、程序或数据获取失败** → 推送运行失败提醒，并附上 GitHub Actions 日志链接；周末/假日无新行情不视为失败
+- **CI 检查成功** → 发送一条 Server酱测试推送，包含仓库历史数据最新日期、NDX 价格分位和 CI 运行链接
 
 > 说明：价格分位与 PE 分位方向高度一致，且无需付费数据源即可实时计算，故用价格分位作信号。数据来自 Yahoo Finance（免费、无需 key）。
 
@@ -62,11 +65,11 @@
 - 报错则在 Actions 运行日志里查看。
 
 ### 每日自动运行
-工作流已在 `.github/workflows/daily-check.yml` 配置：
+工作流已在 `.github/workflows/main.yml` 配置：
 ```yaml
-- cron: '0 10 * * 1-5'
+- cron: '0 10 * * *'
 ```
-- 周一至周五 **北京时间 18:00** 自动运行一次
+- 每天 **北京时间 18:00** 自动运行一次
 - 此时美股上一交易日已收盘，正好在 A 股交易日前一晚决定次日是否定投
 - 无需你手动操作，只要仓库存在且有该 workflow，GitHub 就会按时触发
 
@@ -78,7 +81,7 @@
 |---|---|
 | `scripts/dingtou_check.py` | 核心脚本：增量更新本地数据→算分位→判定→推Server酱 |
 | `data/ndx_history.csv` | 纳指100收盘价历史（仓库持久化，脚本每次增量更新并 push）|
-| `.github/workflows/daily-check.yml` | GitHub Actions 定时任务（每日推送提醒 + push 数据文件）|
+| `.github/workflows/main.yml` | GitHub Actions 每日检查任务（预警线以上推送提醒 + push 数据文件）|
 | `.github/workflows/ci-test.yml` | **CI 流水线**：每次推送代码/PR 自动跑测试 |
 | `requirements.txt` | 依赖（yfinance、requests） |
 | `.gitignore` | 忽略临时与本地凭据文件 |
@@ -94,11 +97,12 @@
 
 ### 策略参数（推荐通过 workflow 的 env 配置，无需改代码）
 
-各参数在 `.github/workflows/daily-check.yml` 的 `env` 段配置，也支持环境变量覆盖脚本默认值：
+各参数在 `.github/workflows/main.yml` 的 `env` 段配置，也支持环境变量覆盖脚本默认值：
 
 | 环境变量 | 默认值 | 含义 |
 |---|---|---|
 | `DINGTOU_THRESHOLD` | 80 | 高估阈值(%)：分位 > 此值则当日不投 |
+| `DINGTOU_ALERT_LEAD` | 15 | 预警提前量(百分点)：到达 `DINGTOU_THRESHOLD - DINGTOU_ALERT_LEAD` 后开始每日推送 |
 | `DINGTOU_DAILY` | 225 | 每日定投额度(元) |
 | `DINGTOU_LOOKBACK` | 250 | 分位计算窗口（交易日） |
 | `DINGTOU_TICKER` | ^NDX | 标的指数 ticker |
@@ -106,7 +110,7 @@
 > 脚本已改为从环境变量读取，`workflow` 的 `env` 段是推荐改法（改完 commit 即可）。改 `.py` 里也可，但会被 env 覆盖。
 
 ### 运行频率
-- **运行时间**：`.github/workflows/daily-check.yml` 里 `cron` 表达式（当前为周一至周五北京18:00）
+- **运行时间**：`.github/workflows/main.yml` 中的 `cron` 表达式（当前每天北京时间18:00）；低于预警线时仍会运行检查和数据更新，只跳过手机推送
 
 ---
 

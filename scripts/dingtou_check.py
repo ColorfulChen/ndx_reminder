@@ -33,6 +33,8 @@ SENDKEY = os.environ.get("SCT_SENDKEY", "")      # Server酱 Turbo 的 SendKey
 TICKER = os.environ.get("DINGTOU_TICKER", "^NDX")        # 纳斯达克100 的 yfinance ticker
 LOOKBACK = int(os.environ.get("DINGTOU_LOOKBACK", "250"))  # 分位计算窗口（交易日）
 HIGH_THRESHOLD = float(os.environ.get("DINGTOU_THRESHOLD", "80.0"))  # 高估阈值(%): 分位>此值则不投
+ALERT_LEAD = float(os.environ.get("DINGTOU_ALERT_LEAD", "15.0"))  # 开始推送的提前量(百分点)
+ALERT_THRESHOLD = HIGH_THRESHOLD - ALERT_LEAD
 DAILY_AMOUNT = float(os.environ.get("DINGTOU_DAILY", "225"))  # 每日定投额度(元)
 SENDKEY_URL = "https://sctapi.ftqq.com/{key}.send"   # Server酱 Turbo 推送URL
 
@@ -168,6 +170,11 @@ def decide(percentile):
         return "BUY", "正常买入", DAILY_AMOUNT
 
 
+def should_notify(percentile):
+    """预警线以下不推送；到达预警线后每日推送买入/暂停信号。"""
+    return percentile >= ALERT_THRESHOLD
+
+
 def compute_decision(dates, closes):
     """纯决策函数：输入完整日期/收盘序列，输出 (指标dict) 供 main 与测试共用。
     分位 = percentile_rank 用最近 LOOKBACK 日窗口，不含历史掺水。"""
@@ -183,6 +190,7 @@ def compute_decision(dates, closes):
     return {
         "last_date": last_date, "last_close": last_close,
         "pct": pct, "action": action, "action_cn": action_cn, "daily": daily,
+        "notify": should_notify(pct),
         "hi": hi, "lo": lo, "hi_date": hi_date, "lo_date": lo_date, "win_len": len(win),
     }
 
@@ -234,6 +242,10 @@ def main():
     print(f"日期={last_date} 收盘={last_close:.2f} 分位={pct:.1f}% 动作={action_cn} 今日={daily}")
     print(f"窗口={win_len}日 最高={hi:.0f}({hi_date}) 最低={lo:.0f}({lo_date})")
     print(f"历史共{len(closes)}条 策略：分位>{HIGH_THRESHOLD}%高估暂停 | 否则投满¥{DAILY_AMOUNT}")
+
+    if not r["notify"]:
+        print(f"分位低于预警线 {ALERT_THRESHOLD:.1f}%，跳过推送")
+        return
 
     ok, msg = push_serverchan(title, desp)
     print(f"Server酱: {msg}")
